@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SNI 모닝커피</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 지점 아침의 가벼운 주문판 — 누르면 끝
+   IDEA: 카페 카운터의 주문 슬립, 사람마다 늘 마시는 한 잔
+   PICTURE: 사람 카드가 놓인 주문판 자체 + 매장 색 슬리브의 컵
+   COLOUR+TYPE: 에스프레소 브라운 띠 + 흰 바탕, 고른 매장 색이 포인트 / Pretendard 900·500
+   LAYOUT: 상단 띠(날짜·매장) → 사람 카드 → 주문 모아보기·카톡 복사 → 인원 편집 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14100d);--ink:light-dark(#22170f,#f3ebe3);--sub:light-dark(#7a6a5e,#b3a397);--line:light-dark(#e7ded4,#352a21);--card:light-dark(#faf7f3,#1f1914);--band:#2e1c12;--ac:#00704a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h2{font-size:clamp(24px,4vw,30px);line-height:1.15;margin:0 0 14px;font-weight:900}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+input,textarea{font:inherit;font-size:16px;width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.pri{min-height:50px;padding:0 20px;border-radius:14px;border:0;background:var(--ac);color:#fff;font-weight:700;font-size:17px;flex:none}
+.ghost{min-height:48px;padding:0 18px;border-radius:14px;border:1.5px solid var(--line);background:transparent;font-weight:500}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band);color:#f6efe8}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.date{margin:0;color:#d8c6b6;font-weight:500}
+h1{margin:4px 0 8px;font-size:clamp(36px,7vw,52px);line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.cnt{margin:0;color:#efe3d7}
+.cup{width:clamp(80px,14vw,120px);height:auto;flex:none}
+.stm path{animation:rise 2.6s ease-in-out infinite;opacity:0}
+@keyframes rise{0%{transform:translateY(6px);opacity:0}40%{opacity:.9}100%{transform:translateY(-10px);opacity:0}}
+.shops{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.shops button{min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid #ffffff44;background:transparent;color:#f6efe8;font-weight:700;font-size:17px}
+.shops button[aria-selected=true]{background:var(--c);border-color:var(--c);color:#fff}
+</style>
+<header class="band top">
+  <div class="wrap hd">
+    <div>
+      <p class="date" id="date"></p>
+      <h1>SNI 모닝커피</h1>
+      <p class="cnt" id="cnt"></p>
+    </div>
+    <svg class="cup" viewBox="0 0 120 140" aria-hidden="true">
+      <g class="stm" fill="none" stroke="#e8d9cb" stroke-width="4" stroke-linecap="round">
+        <path d="M46 32c-6-8 6-12 0-22"/><path d="M62 34c-6-8 6-12 0-22" style="animation-delay:.8s"/><path d="M78 32c-6-8 6-12 0-22" style="animation-delay:1.6s"/>
+      </g>
+      <rect x="20" y="40" width="80" height="11" rx="5" fill="#ffffff"/>
+      <path d="M25 51h70l-3 8H28z" fill="#e9dfd5"/>
+      <path d="M28 59h64l-8 76H36z" fill="#fbf7f2"/>
+      <path d="M31 82h58l-3.4 32H34.4z" style="fill:var(--ac)"/>
+      <path d="M80 59h12l-8 76h-8z" fill="#00000018"/>
+      <circle cx="58" cy="98" r="8" fill="#ffffff" opacity=".9"/>
+    </svg>
+  </div>
+  <div class="wrap shops" id="shops" role="tablist" aria-label="오늘의 커피숍"></div>
+</header>
+
+<style>
+.note{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);color:var(--sub);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.card{position:relative;border-radius:18px;border:1.5px solid var(--ac);background:var(--card)}
+.card .main{width:100%;text-align:left;min-height:118px;padding:16px 16px 14px;border:0;background:transparent;border-radius:18px;display:flex;flex-direction:column;gap:4px}
+.card .nm{font-size:21px;font-weight:900;padding-right:62px}
+.card .od{font-size:17px;font-weight:700;line-height:1.3;color:var(--ac)}
+.card .tg{font-size:13px;color:var(--sub);margin-top:auto}
+.card .q{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-size:14px;font-weight:500}
+.card.off,.card.pass{border-color:var(--line);border-style:dashed;background:transparent}
+.card.off .od,.card.pass .od{color:var(--sub)}
+.card.off .q{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{margin:12px 0 0;font-size:14px;color:var(--sub)}
+</style>
+<main class="band">
+  <div class="wrap">
+    <p class="note" id="note" hidden></p>
+    <div class="grid" id="grid"></div>
+    <p class="hint">따로 안 고르면 늘 마시는 메뉴로 주문돼요. 이름을 누르면 메뉴를 바꿀 수 있고, 휴가 버튼으로 누구든 표시할 수 있어요.</p>
+  </div>
+</main>
+
+<style>
+.sum{border-top:1px solid var(--line)}
+.srow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.srow .d{font-size:18px;font-weight:700}
+.srow .who{display:block;font-size:14px;color:var(--sub);font-weight:400}
+.srow .c{font-size:22px;font-weight:900;white-space:nowrap}
+.tot{font-size:clamp(26px,5vw,36px);font-weight:900;margin:18px 0 6px;line-height:1.2}
+.tot small{display:block;font-size:15px;font-weight:500;color:var(--sub)}
+.away{color:var(--sub);margin:6px 0 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#fallback{min-height:200px;padding:12px;margin-top:12px;font-size:15px}
+.fine{font-size:14px;color:var(--sub);margin:14px 0 0}
+</style>
+<section class="band sum">
+  <div class="wrap">
+    <h2>오늘 주문 모아보기</h2>
+    <div id="sumList"></div>
+    <div class="tot" id="tot"></div>
+    <p class="away" id="away"></p>
+    <div class="acts"><button class="pri" id="copy" type="button">카톡용으로 복사</button></div>
+    <textarea id="fallback" hidden readonly aria-label="복사할 주문 내용"></textarea>
+    <p class="fine">가격은 기본 사이즈 참고가예요. 매장·시즌에 따라 달라질 수 있어요.</p>
+  </div>
+</section>
+
+<style>
+.mg{border-top:1px solid var(--line)}
+.ppl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pc{display:inline-flex;align-items:center;gap:2px;padding-left:14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:500}
+.pc button{min-width:40px;min-height:40px;border:0;background:transparent;color:var(--sub);font-size:18px}
+#addF{display:flex;gap:8px;max-width:420px;margin-bottom:18px}
+</style>
+<section class="band mg">
+  <div class="wrap">
+    <h2>지점 사람들</h2>
+    <div class="ppl" id="ppl"></div>
+    <form id="addF"><input id="addN" placeholder="이름 추가" maxlength="12" autocomplete="off"><button class="pri" type="submit">추가</button></form>
+    <p class="fine">휴가·패스 표시는 날짜가 바뀌면 자동으로 풀려요. 늘 마시는 메뉴는 그대로 남아요.</p>
+  </div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.ov[hidden]{display:none}
+.sheet{background:var(--bg);width:min(580px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px max(4vw,16px) calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:22px}}
+.shHd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.shHd h3{margin:0;font-size:28px;font-weight:900;line-height:1.2}
+.shHd p{margin:2px 0 0;font-size:14px;color:var(--sub)}
+.shHd button{min-width:44px;min-height:44px;border-radius:50%;border:0;background:var(--card);font-size:18px;flex:none}
+.menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.menu button{text-align:left;padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;min-height:60px;line-height:1.3;font-weight:500;font-size:16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)}
+.menu button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+.menu small{font-size:13px;opacity:.75;font-weight:400;margin-top:2px}
+.cus{display:flex;gap:8px;margin-top:12px}
+.shFt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.shFt button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#2e1c12;color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:20;width:max-content;max-width:90vw;font-size:15px}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="ov" id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shN">
+    <div class="shHd"><div><h3 id="shN"></h3><p id="shSub"></p></div><button id="shX" type="button" aria-label="닫기">✕</button></div>
+    <div class="menu" id="menu"></div>
+    <form class="cus" id="cusF"><input id="cus" placeholder="기타 메뉴 직접 입력" maxlength="40" autocomplete="off"><button class="pri" type="submit">이걸로</button></form>
+    <div class="shFt"><button class="ghost" type="button" data-s="off">휴가·외근</button><button class="ghost" type="button" data-s="pass">오늘은 패스</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const DB='https://sni-coffee-default-rtdb.asia-southeast1.firebasedatabase.app/coffee';
+const DEF_PEOPLE=['박용재','김원준','유진혁','홍진수','신정은','황윤정','이정진','최현주','남경욱'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const DEF='아이스 아메리카노';
+const SHOPS={
+  sb:{name:'스타벅스',color:'#00704a',size:'톨',menu:[['아이스 아메리카노',4700],['따뜻한 아메리카노',4700],['디카페인 아이스 아메리카노',5000],['아이스 카페 라떼',5200],['따뜻한 카페 라떼',5200],['카푸치노',5200],['아이스 카페 모카',5700],['아이스 카라멜 마키아또',6100],['따뜻한 카라멜 마키아또',6100],['아이스 돌체 라떼',6100],['콜드 브루',5100],['바닐라 크림 콜드 브루',5800],['아이스 자몽 허니 블랙 티',5900],['따뜻한 자몽 허니 블랙 티',5900]]},
+  cb:{name:'커피빈',color:'#5b2c83',size:'스몰',menu:[['아이스 아메리카노',5100],['따뜻한 아메리카노',5100],['아이스 카페 라떼',5600],['따뜻한 카페 라떼',5600],['카푸치노',5600],['아이스 바닐라 라떼',6100],['따뜻한 바닐라 라떼',6100],['아이스 카라멜 마키아또',6100],['바닐라빈 오트라떼',null],['잉글리쉬 브렉퍼스트 라떼',null],['레몬 캐모마일',null],['진저브레드 라떼',null]]},
+  at:{name:'아티제',color:'#8a6545',size:'',menu:[['아이스 아메리카노',null],['따뜻한 아메리카노',null],['아이스 카페 라떼',null],['따뜻한 카페 라떼',null],['카푸치노',null],['플랫 화이트',null],['아이스 연유 라떼',null],['오트 크림 라떼',null],['얼그레이 티',null],['자몽 주스',null],['레몬 에이드',null]]}
+};
+const now=new Date();
+const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+const wd='일월화수목금토'[now.getDay()];
+let D={shop:'cb',people:DEF_PEOPLE.slice(),favs:{},day:{}};
+let cur=null,tt=0,lt=0;
+
+async function req(path,method,body){
+  const r=await fetch(DB+(path?'/'+path:'')+'.json',{method:method||'GET',body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error(String(r.status));return r.json();
+}
+const k=s=>encodeURIComponent(s);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function note(m){$('note').textContent=m||'';$('note').hidden=!m}
+function drink(n){return (D.favs[n]&&D.favs[n][D.shop])||DEF}
+function price(item){const m=SHOPS[D.shop].menu.find(x=>x[0]===item);return m?m[1]:null}
+function stOf(n){return D.day[n]||'order'}
+
+async function load(){
+  try{
+    let raw=await req('');
+    if(!raw){raw={shop:'cb',people:DEF_PEOPLE};await req('','PATCH',raw)}
+    D.shop=SHOPS[raw.shop]?raw.shop:'cb';
+    const pp=Array.isArray(raw.people)?raw.people:Object.values(raw.people||{});
+    D.people=pp.filter(Boolean);
+    D.favs=raw.favs||{};
+    D.day=(raw.days&&raw.days[today])||{};
+    note('');render();
+    const old=Object.keys(raw.days||{}).filter(x=>x!==today);
+    if(old.length)req('days','PATCH',Object.fromEntries(old.map(x=>[x,null]))).catch(()=>{});
+  }catch(e){note('저장소에 연결하지 못했어요. 잠시 후 새로고침해 주세요.')}
+}
+function soon(){clearTimeout(lt);lt=setTimeout(load,400)}
+async function write(ops,msg){
+  render();
+  try{await Promise.all(ops.map(o=>req(o[0],o[1],o[2])));toast(msg)}
+  catch(e){toast('저장하지 못했어요. 다시 눌러 주세요.');load()}
+}
+
+function tally(){
+  const m=new Map();let n=0,sum=0,unk=0;
+  for(const p of D.people){if(stOf(p)!=='order')continue;n++;const d=drink(p);
+    const g=m.get(d)||{d,c:0,names:[]};g.c++;g.names.push(p);m.set(d,g);
+    const pr=price(d);if(pr)sum+=pr;else unk++}
+  return {groups:[...m.values()].sort((a,b)=>b.c-a.c),n,sum,unk};
+}
+function render(){
+  const sh=SHOPS[D.shop];
+  document.documentElement.style.setProperty('--ac',sh.color);
+  $('date').textContent=`${now.getMonth()+1}월 ${now.getDate()}일 ${wd}요일 · 오늘은 ${sh.name}`;
+  const off=D.people.filter(p=>stOf(p)==='off'),pass=D.people.filter(p=>stOf(p)==='pass');
+  const {groups,n,sum,unk}=tally();
+  $('cnt').textContent=`주문 ${n}잔 · 휴가 ${off.length} · 패스 ${pass.length}`;
+  $('shops').innerHTML=Object.entries(SHOPS).map(([key,s])=>`<button type="button" role="tab" data-s="${key}" aria-selected="${key===D.shop}" style="--c:${s.color}">${s.name}</button>`).join('');
+  $('grid').innerHTML=D.people.map(p=>{
+    const st=stOf(p),d=drink(p),pr=price(d);
+    const od=st==='off'?'휴가·외근':st==='pass'?'오늘은 패스':d;
+    const tg=st==='order'?(pr?fmt(pr)+'원':'가격 매장 확인'):'';
+    return `<div class="card ${st}"><button type="button" class="main" data-n="${esc(p)}"><span class="nm">${esc(p)}</span><span class="od">${esc(od)}</span>${tg?`<span class="tg">${esc(tg)}</span>`:''}</button><button type="button" class="q" data-off="${esc(p)}" aria-label="${esc(p)} ${st==='off'?'휴가 해제':'휴가 표시'}">${st==='off'?'복귀':'휴가'}</button></div>`}).join('');
+  $('sumList').innerHTML=n?groups.map(g=>`<div class="srow"><span class="d">${esc(g.d)}<span class="who">${esc(g.names.join(', '))}</span></span><span class="c">×${g.c}</span></div>`).join(''):'<p class="away">오늘은 주문이 없어요.</p>';
+  $('tot').innerHTML=n?`${n}잔 · 약 ${fmt(sum)}원${unk?`<small>가격 미정 ${unk}잔은 빠진 금액이에요</small>`:''}`:'';
+  $('away').textContent=[off.length?`휴가·외근: ${off.join(', ')}`:'',pass.length?`패스: ${pass.join(', ')}`:''].filter(Boolean).join('  ·  ');
+  $('ppl').innerHTML=D.people.map(p=>`<span class="pc">${esc(p)}<button type="button" data-rm="${esc(p)}" aria-label="${esc(p)} 빼기">×</button></span>`).join('');
+}
+function copyText(){
+  const {groups,n,sum,unk}=tally();const L=[`[${now.getMonth()+1}/${now.getDate()}(${wd}) ${SHOPS[D.shop].name} 모닝커피]`,''];
+  if(!n)L.push('주문 없음');
+  for(const g of groups)L.push(`${g.d} ×${g.c}`);
+  if(n)L.push('',`총 ${n}잔 · 약 ${fmt(sum)}원${unk?` (+가격 미정 ${unk}잔)`:''}`);
+  L.push('');
+  for(const p of D.people)if(stOf(p)==='order')L.push(`${p}: ${drink(p)}`);
+  const off=D.people.filter(p=>stOf(p)==='off'),pass=D.people.filter(p=>stOf(p)==='pass');
+  if(off.length)L.push(`휴가·외근: ${off.join(', ')}`);
+  if(pass.length)L.push(`패스: ${pass.join(', ')}`);
+  return L.join('\n');
+}
+function setDrink(n,item){
+  D.favs[n]=Object.assign({},D.favs[n],{[D.shop]:item});delete D.day[n];
+  write([[`favs/${k(n)}/${D.shop}`,'PUT',item],[`days/${today}/${k(n)}`,'DELETE']],`${n} 님: ${item}`);
+}
+function setSt(n,st){
+  const back=stOf(n)===st;
+  if(back)delete D.day[n];else D.day[n]=st;
+  write([[`days/${today}/${k(n)}`,back?'DELETE':'PUT',back?undefined:st]],back?`${n} 님: 다시 주문`:`${n} 님: ${st==='off'?'휴가·외근':'오늘은 패스'}`);
+}
+function openSheet(n){
+  const sh=SHOPS[D.shop];cur=n;
+  $('shN').textContent=n;
+  $('shSub').textContent=`${sh.name}${sh.size?' · '+sh.size+' 기준':''} · 고른 메뉴가 늘 마시는 메뉴로 저장돼요`;
+  const d=drink(n),inMenu=sh.menu.some(m=>m[0]===d);
+  $('menu').innerHTML=sh.menu.map(m=>`<button type="button" data-m="${esc(m[0])}" aria-pressed="${m[0]===d}">${esc(m[0])}<small>${m[1]==null?'가격 매장 확인':fmt(m[1])+'원'}</small></button>`).join('');
+  $('cus').value=inMenu?'':d;
+  for(const b of document.querySelectorAll('.shFt button')){const on=stOf(n)===b.dataset.s;b.setAttribute('aria-pressed',on);b.textContent=b.dataset.s==='off'?(on?'휴가 해제':'휴가·외근'):(on?'패스 해제':'오늘은 패스')}
+  $('ov').hidden=false;$('shX').focus();
+}
+function closeSheet(){$('ov').hidden=true}
+
+$('shops').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.s===D.shop)return;D.shop=b.dataset.s;write([['shop','PUT',D.shop]],`오늘은 ${SHOPS[D.shop].name}로 바꿨어요`)};
+$('grid').onclick=e=>{const q=e.target.closest('button.q');if(q){setSt(q.dataset.off,'off');return}const b=e.target.closest('button.main');if(b)openSheet(b.dataset.n)};
+$('menu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=cur;closeSheet();setDrink(n,b.dataset.m)};
+$('cusF').onsubmit=e=>{e.preventDefault();const v=$('cus').value.trim();if(!v){toast('메뉴 이름을 적어 주세요');return}const n=cur;closeSheet();setDrink(n,v)};
+document.querySelector('.shFt').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=cur;closeSheet();setSt(n,b.dataset.s)};
+$('shX').onclick=closeSheet;
+$('ov').onclick=e=>{if(e.target===$('ov'))closeSheet()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeSheet()});
+$('copy').onclick=async()=>{const t=copyText();try{await navigator.clipboard.writeText(t);$('fallback').hidden=true;toast('복사했어요. 카톡에 붙여넣으세요')}catch(e){const f=$('fallback');f.hidden=false;f.value=t;f.focus();f.select();toast('아래 글을 길게 눌러 복사해 주세요')}};
+$('ppl').onclick=e=>{const b=e.target.closest('button[data-rm]');if(!b)return;const n=b.dataset.rm;D.people=D.people.filter(p=>p!==n);delete D.day[n];write([['people','PUT',D.people],[`days/${today}/${k(n)}`,'DELETE']],`${n} 님을 뺐어요`)};
+$('addF').onsubmit=e=>{e.preventDefault();const v=$('addN').value.trim();if(!v)return;if(/[.$#\[\]\/]/.test(v)){toast('이름에 . $ # [ ] / 는 쓸 수 없어요');return}if(D.people.includes(v)){toast('이미 있는 이름이에요');return}$('addN').value='';D.people.push(v);write([['people','PUT',D.people]],`${v} 님을 추가했어요`)};
+
+render();load();
+try{const es=new EventSource(DB+'.json');es.addEventListener('put',soon);es.addEventListener('patch',soon)}catch(e){}
+setInterval(load,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+}
+</script>
+</body>
+</html>
